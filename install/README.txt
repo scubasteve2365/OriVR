@@ -56,5 +56,5 @@ Notes
 - The mod stops the game's telemetry.
 - Settings are saved in BepInEx\config\com.scubasteve2365.orivr.cfg in the game folder.
 
-Version 1.4. Credits and licences are in THIRD-PARTY-NOTICES.txt. OriVR is MIT licensed, by scubasteve2365.
+Version 1.4.1 (the mod files are the same as 1.4, so the menu still says 1.4). Credits and licences are in THIRD-PARTY-NOTICES.txt. OriVR is MIT licensed, by scubasteve2365.
 This is a fan mod, not made or approved by Moon Studios or Xbox Game Studios.
