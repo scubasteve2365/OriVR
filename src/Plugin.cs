@@ -7,9 +7,9 @@ using UnityEngine;
 
 namespace OriVR
 {
-    // Build 21 (release 1.4): OpenXR diorama with a settings menu. VR starts by itself once the game has a camera, unless VR.AutoStart is false, and if
+    // Build 22 (1.5 candidate): OpenXR diorama with a settings menu. VR starts by itself once the game has a camera, unless VR.AutoStart is false, and if
     // OpenXR cannot start the game stays flat. Telemetry is stopped, because the lab keeps this game offline.
-    [BepInPlugin("com.scubasteve2365.orivr", "OriVR", "1.4.0")]
+    [BepInPlugin("com.scubasteve2365.orivr", "OriVR", "1.5.0")]
     public class Plugin : BaseUnityPlugin
     {
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -32,12 +32,14 @@ namespace OriVR
         const float DefaultWidth = 1.85f, DefaultDistance = 1.0f, DefaultDepth = 1.5f, DefaultSharpen = 0.3f;
         ConfigEntry<bool> matchRefresh;
         ConfigEntry<string> picture, surround;
+        ConfigEntry<bool> ambient, ambientSparks;
+        ConfigEntry<float> ambientStrength, ambientSpread, ambientFill, ambientBehind, ambientSmoothing, overscan, overscanFade, overscanEffects, ambientReact, ambientAdapt, ambientFlash, overscanReach, overscanThreshold;
         ConfigEntry<bool> catchUp;
         MenuUI menu;
         MenuSound sound;
         ConfigEntry<int> soundLevel;
         ConfigEntry<float> menuSize, menuHeight;
-        const string Version = "1.4";
+        const string Version = "1.5";
         int ticks;
         int nextCommandCheck;
         int autoProbeFrame = 600;
@@ -75,6 +77,22 @@ namespace OriVR
             rig.PictureMode = PictureCode(picture.Value);
             surround = Config.Bind("VR", "Surround", "Black", "What you see around the stage: Black, Green (for Virtual Desktop's chroma-key passthrough) or Transparent (asks the headset software to show your room, where it offers that).");
             rig.Surround = SurroundCode(surround.Value);
+            ambientStrength = Config.Bind("Ambient", "Strength", 1.0f, "Ambient: brightness of the glow on the wall behind the stage. 0 is off, 1 is the game's own brightness.");
+            ambientSpread = Config.Bind("Ambient", "Spread", 1.0f, "Ambient: how far the glow reaches out from the stage, in metres. Larger fills more of the room.");
+            ambientFill = Config.Bind("Ambient", "RoomFill", 0.35f, "Ambient: how much the whole virtual room, also to your sides and behind you, takes on the scene's colour. 0 is off.");
+            ambientBehind = Config.Bind("Ambient", "WallDistance", 0.3f, "Ambient: how far behind the stage the glowing wall sits, in metres.");
+            ambientSmoothing = Config.Bind("Ambient", "Smoothing", 0.3f, "Ambient: how slowly the colours follow the game, in seconds. Higher is calmer. Below 0.25 has no effect, to keep flashing light gentle.");
+            overscan = Config.Bind("Ambient", "Overscan", 1.5f, "Ambient sparks: renders this much more of the game world around the stage (1.5 = 1.5 times as wide and tall). Higher costs speed. Used only while Sparks past the edge is on.");
+            overscanFade = Config.Bind("Ambient", "OverscanFade", 0.04f, "Ambient: how far past the screen edge the extra background fades out, as a share of the stage width. Small keeps a clear screen edge.");
+            overscanEffects = Config.Bind("Ambient", "OverscanEffects", 1.0f, "Ambient: how strongly effects (sparks, embers, spirit light, flashes) carry on past the screen edge. 0 is off.");
+            overscanReach = Config.Bind("Ambient", "OverscanEffectsReach", 0.25f, "Ambient: how far past the screen edge effects carry, as a share of the stage width.");
+            overscanThreshold = Config.Bind("Ambient", "OverscanEffectsThreshold", 0.06f, "Ambient: how much brighter than its surroundings something must be to escape the screen. Lower lets more through.");
+            ambientReact = Config.Bind("Ambient", "React", 0.5f, "Ambient: how strongly the glow flares when the game suddenly brightens (flashes, attacks) and dims when it darkens. 0 follows colours only.");
+            ambientFlash = Config.Bind("Ambient", "Flash", 1f, "Ambient: how strongly a sudden flash anywhere in the picture (Charge Flame, Light Burst, explosions) lights up the whole room in its colour. 0 is off. The mod limits how bright a flash can get.");
+            ambientAdapt = Config.Bind("Ambient", "AdaptTime", 1.5f, "Ambient: over how many seconds a new brightness counts as normal again, so a flare settles.");
+            ambient = Config.Bind("Experimental", "Ambient", false, "Made by a third party (bushnelb), not tested by scubasteve2365. Lights the dark room around the stage with the game's colours. Contains flashing light. Replaces Surround while on.");
+            ambientSparks = Config.Bind("Experimental", "AmbientSparks", false, "Made by a third party (bushnelb), not tested by scubasteve2365. With Ambient on, sparks and light carry on past the stage edge. Costs speed.");
+            PushAmbient();
             menu = gameObject.AddComponent<MenuUI>();
             menu.Rig = rig;
             var menuKey = Config.Bind("Menu", "OpenKey", "Insert", "Keyboard key that opens and closes the mod menu. Arrow keys choose and change, Enter selects, Esc or Backspace closes. Any Unity KeyCode name, for example Insert or F1.");
@@ -101,7 +119,7 @@ namespace OriVR
             rig.EyeWidth = eyeWidth.Value;
             rig.EyeHeight = eyeWidth.Value * 9 / 16;
             new Harmony("com.scubasteve2365.orivr").PatchAll(typeof(Plugin).Assembly);
-            Log.LogInfo("OriVR " + Version + " (build 21) loaded. Unity " + Application.unityVersion + ", pointer size " + IntPtr.Size);
+            Log.LogInfo("OriVR " + Version + " (build 22) loaded. Unity " + Application.unityVersion + ", pointer size " + IntPtr.Size);
         }
 
         void FixedUpdate() { ticks++; Ticks = ticks; }
@@ -154,7 +172,7 @@ namespace OriVR
             return r;
         }
 
-        // The mod menu, three tabs (mockup A, Steve 2026-11-11): Stage, Picture, Menu.
+        // The mod menu (mockup A, Steve 2026-11-11): Stage, Picture, Menu, and Experimental for third-party features (2026-12-22).
         void BuildMenu()
         {
             var stage = new MenuTab { Name = "STAGE" };
@@ -205,7 +223,7 @@ namespace OriVR
                 Tip = () => "Moves this menu up or down on the stage. 0 is the middle.",
                 Change = d => { bool c = Set(menuHeight, menuHeight.Value + d * 0.1f, -1.5f, 1.5f); menu.Height = menuHeight.Value; menu.ApplyPlacement(); return c; } });
             menuTab.Rows.Add(new MenuRow { Label = "Reset to defaults",
-                Tip = () => "Puts every setting on all three tabs back to how it started.",
+                Tip = () => "Puts every setting on all tabs back to how it started.",
                 Press = ResetDefaults });
             menuTab.Rows.Add(new MenuRow { Label = "Close",
                 Tip = () => "Closes this menu and goes back to the game. Clicking both sticks or pressing " + menu.OpenKey + " also opens and closes it.",
@@ -214,6 +232,17 @@ namespace OriVR
             menu.Tabs.Add(stage);
             menu.Tabs.Add(pic);
             menu.Tabs.Add(menuTab);
+
+            var lab3 = new MenuTab { Name = "EXPERIMENTAL" };
+            const string thirdParty = "Made by a third party (bushnelb). NOT tested by scubasteve2365. ";
+            lab3.Rows.Add(new MenuRow { Label = "Ambient room light", Value = () => !ambient.Value ? "Off" : rig.AmbientFailed ? "Off (cannot run here)" : "On",
+                Tip = () => thirdParty + (ambient.Value && rig.AmbientFailed ? "It could not start on this PC, so Surround is used instead."
+                    : "Lights the dark room around the stage with the game's colours. Contains flashing light. Uses Steady, and replaces Surround while on."),
+                Change = d => { ambient.Value = !ambient.Value; Changed(); rig.LogPicture(); return true; } });
+            lab3.Rows.Add(new MenuRow { Label = "Sparks past the edge", Value = () => ambientSparks.Value ? (ambient.Value ? "On" : "On (needs Ambient)") : "Off",
+                Tip = () => thirdParty + "With Ambient on, sparks and light carry on a little past the stage edge. Costs speed: the game draws a picture more than twice as large.",
+                Change = d => { ambientSparks.Value = !ambientSparks.Value; Changed(); return true; } });
+            menu.Tabs.Add(lab3);
         }
 
         static readonly string[] SoundNames = { "Off", "Low", "Medium", "High" };
@@ -231,8 +260,8 @@ namespace OriVR
         void Changed()
         {
             PushSettings();
-            Log.LogInfo(string.Format("MENU stage {0:F2} m wide at {1:F2} m, depth {2:F2}, pop-out {3:F2}, sharpen {4:F2}, resolution {5:F2}, picture {6}, surround {7}, catch-up {8}",
-                stageWidth.Value, stageDistance.Value, separation.Value, popOut.Value, sharpen.Value, sharpness.Value, picture.Value, surround.Value, catchUp.Value));
+            Log.LogInfo(string.Format("MENU stage {0:F2} m wide at {1:F2} m, depth {2:F2}, pop-out {3:F2}, sharpen {4:F2}, resolution {5:F2}, picture {6}, surround {7}, catch-up {8}, ambient {9}, sparks {10}",
+                stageWidth.Value, stageDistance.Value, separation.Value, popOut.Value, sharpen.Value, sharpness.Value, picture.Value, surround.Value, catchUp.Value, ambient.Value, ambientSparks.Value));
         }
 
         string ResolutionTip()
@@ -264,6 +293,8 @@ namespace OriVR
             sharpness.Value = 1f;
             picture.Value = "Auto";
             surround.Value = "Black";
+            ambient.Value = false;
+            ambientSparks.Value = false;
             catchUp.Value = true;
             soundLevel.Value = 2;
             menuSize.Value = 1f;
@@ -290,6 +321,25 @@ namespace OriVR
             int i = Array.IndexOf(order, picture.Value);
             if (i < 0) i = 0;
             picture.Value = order[(i + dir + order.Length) % order.Length];
+        }
+
+        void PushAmbient()
+        {
+            rig.Ambient = ambient.Value;
+            rig.Sparks = ambientSparks.Value;
+            rig.AmbientStrength = Mathf.Max(0f, ambientStrength.Value);
+            rig.AmbientSpread = Mathf.Clamp(ambientSpread.Value, 0.05f, 20f);
+            rig.AmbientFill = Mathf.Clamp(ambientFill.Value, 0f, 2f);
+            rig.AmbientBehind = Mathf.Clamp(ambientBehind.Value, 0f, 10f);
+            rig.AmbientSmoothing = Mathf.Clamp(ambientSmoothing.Value, 0f, 5f);
+            rig.Overscan = Mathf.Clamp(overscan.Value, 1f, 2f);
+            rig.OverscanFade = Mathf.Clamp(overscanFade.Value, 0.01f, 1f);
+            rig.OverscanEffects = Mathf.Clamp(overscanEffects.Value, 0f, 1f);
+            rig.OverscanReach = Mathf.Clamp(overscanReach.Value, 0f, 2f);
+            rig.OverscanThreshold = Mathf.Clamp(overscanThreshold.Value, -1f, 1f);
+            rig.AmbientReact = Mathf.Clamp(ambientReact.Value, 0f, 5f);
+            rig.AmbientAdapt = Mathf.Clamp(ambientAdapt.Value, 0.1f, 10f);
+            rig.AmbientFlash = Mathf.Clamp(ambientFlash.Value, 0f, 50f);
         }
 
         string SurroundText()
@@ -333,6 +383,7 @@ namespace OriVR
             rig.PictureMode = PictureCode(picture.Value);
             rig.Surround = SurroundCode(surround.Value);
             rig.CatchUp = catchUp.Value;
+            PushAmbient();
             rig.ApplyStage();
         }
 
@@ -367,6 +418,23 @@ namespace OriVR
                 else if (line.StartsWith("stage ")) { var v = line.Split(' '); stageWidth.Value = float.Parse(v[1], System.Globalization.CultureInfo.InvariantCulture); stageDistance.Value = float.Parse(v[2], System.Globalization.CultureInfo.InvariantCulture); PushSettings(); rig.UpdateResolution(); }
                 else if (line.StartsWith("scenes ")) lab.ListScenes(line.Substring(7));
                 else if (line.StartsWith("goto ")) lab.GoTo(line.Substring(5));
+                else if (line.StartsWith("loadslot ")) lab.LoadSlot(int.Parse(line.Substring(9)));
+                else if (line.StartsWith("cfg "))
+                {
+                    // cfg Section.Key value: sets any setting of this mod live, for tuning in the lab.
+                    var v = line.Split(' ');
+                    var dot = v[1].IndexOf('.');
+                    var def = new BepInEx.Configuration.ConfigDefinition(v[1].Substring(0, dot), v[1].Substring(dot + 1));
+                    if (Config.ContainsKey(def))
+                    {
+                        var entry = Config[def];
+                        entry.SetSerializedValue(v[2]);
+                        PushSettings();
+                        rig.UpdateResolution();
+                        Log.LogInfo("CFG " + v[1] + " = " + entry.GetSerializedValue());
+                    }
+                    else Log.LogWarning("CFG no setting " + v[1]);
+                }
                 else if (line.StartsWith("crossfade ")) lab.CrossFade(float.Parse(line.Substring(10), System.Globalization.CultureInfo.InvariantCulture));
                 else if (line == "catchup 0" || line == "catchup 1") { catchUp.Value = line == "catchup 1"; PushSettings(); }
                 else if (line == "surround black" || line == "surround green" || line == "surround transparent")
@@ -480,6 +548,21 @@ namespace OriVR
             if (__instance.IsSubCam || !XrRig.SuppressFlat || XrRig.InEyeRender) return true;
             Graphics.Blit(source, destination);
             return false;
+        }
+    }
+
+    // Overscan shows more of the world than the flat camera. The game switches off objects outside the camera (plus a
+    // margin), so with overscan on, the margin grows by the extra width, and objects in the border stay on.
+    [HarmonyPatch(typeof(CameraFrustumOptimizer), "ExpansionAmount", MethodType.Getter)]
+    static class FrustumMarginPatch
+    {
+        static void Postfix(ref float __result)
+        {
+            var rig = PadBridge.Rig;
+            if (rig == null || !rig.Active || rig.EffOverscan <= 1.001f) return;
+            var cur = Game.UI.Cameras.Current;
+            if (cur == null) return;
+            __result += (rig.EffOverscan - 1f) * 0.5f * cur.CameraWidthWorldUnits;
         }
     }
 

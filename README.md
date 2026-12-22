@@ -65,8 +65,19 @@ If far backgrounds strain your eyes, lower Depth or raise Pop-out.
 |---|---|
 | Sounds | A soft tone when you move, change a setting or switch tabs. Off, Low, Medium or High |
 | Menu size, Menu height | Make the menu bigger or smaller and move it up or down. The stage does not change |
-| Reset to defaults | Puts every setting on all three tabs back to how it started |
+| Reset to defaults | Puts every setting on all tabs back to how it started |
 | Close | Closes the menu |
+
+### Experimental
+
+Features made by other people that scubasteve2365 has **not tested**. All are off unless you turn them on.
+
+| Setting | What it does |
+|---|---|
+| Ambient room light | By [bushnelb](https://github.com/bushnelb). Lights the dark room around the stage with the game's colours, like the glow lights behind a TV. It uses Steady and replaces Surround while on. **It contains flashing light that fills your view.** The mod limits how fast and how bright it gets, but leave it off if you are sensitive to flashing light |
+| Sparks past the edge | Needs Ambient. Sparks and bright effects carry on a little past the stage edge. The game draws a picture more than twice as large for this, so it costs speed |
+
+Fine tuning is in the `[Ambient]` section of `BepInEx\config\com.scubasteve2365.orivr.cfg`, where each setting is described.
 
 ## Performance tips
 
@@ -104,6 +115,6 @@ The output lands in `..\build`.
 
 Built on [BepInEx](https://github.com/BepInEx/BepInEx) (LGPL-2.1) and the Khronos [OpenXR loader](https://github.com/KhronosGroup/OpenXR-SDK-Source) (Apache-2.0). The sharpening pass follows the idea of AMD FidelityFX Contrast Adaptive Sharpening (MIT). Licences are in the release zip.
 
-The Steady picture mode was contributed by [junglejuz](https://github.com/junglejuz).
+The Steady picture mode was contributed by [junglejuz](https://github.com/junglejuz). The experimental Ambient room light was contributed by [bushnelb](https://github.com/bushnelb).
 
 OriVR is MIT licensed, by scubasteve2365. This is a fan mod, not made or approved by Moon Studios or Xbox Game Studios. It contains no game files.

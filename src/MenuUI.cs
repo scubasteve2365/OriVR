@@ -38,8 +38,10 @@ namespace OriVR
         static readonly Color Faint = new Color(0.55f, 0.6f, 0.64f, 1f);
 
         // Layout, in the menu's own units (the panel is 11.2 wide and 7.4 tall).
-        const float TitleY = 3.0f, TabY = 2.32f, TabGap = 2.7f, LineY = 1.98f, FirstRowY = 1.5f, RowStep = 0.5f;
+        const float TitleY = 3.0f, TabY = 2.32f, LineY = 1.98f, FirstRowY = 1.5f, RowStep = 0.5f;
         const float LabelX = -4.2f, ValueX = 4.2f, TipY = -1.62f, Line2Y = -2.3f, HintY = -2.6f, ReadoutY = -2.94f;
+
+        float TabGap { get { return Tabs.Count > 3 ? 2.15f : 2.7f; } }
 
         internal XrRig Rig;
         internal MenuSound Sound;
