@@ -32,6 +32,8 @@ function Find-Game {
         }
     } catch { }
     foreach ($r in $roots) {
+        # Steam can still list a library on a drive that is gone. Join-Path stops the script on a missing drive.
+        if (-not (Test-Path -LiteralPath $r)) { continue }
         $g = Join-Path $r 'steamapps\common\Ori DE'
         if (Test-Path -LiteralPath (Join-Path $g 'oriDE.exe')) { return $g }
     }
@@ -121,7 +123,7 @@ if (-not $game) {
     if ($arg) { Fail 'game folder not found.' }
     $game = Read-Host 'Paste the game folder (the one holding oriDE.exe)'
     $game = $game.Trim('"', ' ')
-    if (-not (Test-Path -LiteralPath (Join-Path $game 'oriDE.exe'))) { Fail 'oriDE.exe is not in that folder.' }
+    if (-not (Test-Path -LiteralPath $game) -or -not (Test-Path -LiteralPath (Join-Path $game 'oriDE.exe'))) { Fail 'oriDE.exe is not in that folder.' }
 }
 Write-Host "Game folder: $game"
 
