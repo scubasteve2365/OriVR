@@ -451,6 +451,7 @@ namespace OriVR
             if ((both && !bothWas) || key)
             {
                 lastDevice = key ? Device.Keyboard : psBoth ? Device.PlayStation : Device.Xbox;
+                Plugin.Log.LogInfo("MENU " + (key ? OpenKey + " key" : "both sticks on the " + (psBoth ? "PlayStation" : "Xbox") + " pad"));
                 if (IsOpen) Close();
                 else Open();
                 bothWas = both;
@@ -460,12 +461,18 @@ namespace OriVR
 
             if (waitRelease)
             {
-                bool anyHeld = both || (ps & (PsCross | PsCircle | PsL3 | PsR3 | PsL1 | PsR1 | PsL2 | PsR2)) != 0
+                bool anyHeld = both || (ps & ~PsConnected) != 0
                                     || Input.GetKey(KeyCode.Return) || Input.GetKey(KeyCode.KeypadEnter) || Input.GetKey(KeyCode.Backspace) || Input.GetKey(KeyCode.Escape) || Input.GetKey(OpenKey)
                                     || Input.GetKey(KeyCode.UpArrow) || Input.GetKey(KeyCode.DownArrow) || Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.RightArrow)
                                     || Input.GetKey(KeyCode.PageUp) || Input.GetKey(KeyCode.PageDown)
                                     || (xboxReady && (XboxControllerInput.GetButton(XboxControllerInput.Button.ButtonA)
                                     || XboxControllerInput.GetButton(XboxControllerInput.Button.ButtonB)
+                                    || XboxControllerInput.GetButton(XboxControllerInput.Button.ButtonX)
+                                    || XboxControllerInput.GetButton(XboxControllerInput.Button.ButtonY)
+                                    || XboxControllerInput.GetButton(XboxControllerInput.Button.Start)
+                                    || XboxControllerInput.GetButton(XboxControllerInput.Button.Select)
+                                    || XboxControllerInput.GetButton(XboxControllerInput.Button.LeftTrigger)
+                                    || XboxControllerInput.GetButton(XboxControllerInput.Button.RightTrigger)
                                     || XboxControllerInput.GetButton(XboxControllerInput.Button.LeftStick)
                                     || XboxControllerInput.GetButton(XboxControllerInput.Button.RightStick)
                                     || XboxControllerInput.GetButton(XboxControllerInput.Button.LeftShoulder)
@@ -586,6 +593,17 @@ namespace OriVR
             }
             else return;
             Refresh();
+        }
+
+        // Lab test: what the menu shows now, as text.
+        internal string LabState
+        {
+            get
+            {
+                if (!IsOpen) return "closed" + (waitRelease ? " (waiting for release)" : "");
+                var row = Rows.Count > 0 ? Rows[Selected] : null;
+                return "open " + Tabs[tab].Name + " / " + (row == null ? "-" : row.Label + (row.Value != null ? " = " + row.Value() : ""));
+            }
         }
 
         // Lab test: select a tab and row by number, for screenshots.

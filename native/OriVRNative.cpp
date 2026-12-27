@@ -1137,7 +1137,7 @@ static bool StartXr() {
         adapter->GetDesc(&d);
         Log("game adapter %ls LUID %08lx:%08lx, runtime wants %08lx:%08lx", d.Description, (unsigned long)d.AdapterLuid.HighPart, d.AdapterLuid.LowPart,
             (unsigned long)req.adapterLuid.HighPart, req.adapterLuid.LowPart);
-        bool zero = req.adapterLuid.HighPart == 0 && req.adapterLuid.LowPart == 0;  // RigB's null driver reports zero
+        bool zero = req.adapterLuid.HighPart == 0 && req.adapterLuid.LowPart == 0;  // SteamVR's null driver reports zero
         if (!zero && (d.AdapterLuid.HighPart != req.adapterLuid.HighPart || d.AdapterLuid.LowPart != req.adapterLuid.LowPart))
             Log("WARNING: the headset's GPU is not the one the game runs on");
         adapter->Release();
@@ -1399,7 +1399,8 @@ API void OriXR_SetLayerMode(int mode) { g_layerMode = mode ? 1 : 0; }
 //   byte 1: 0x01 L1, 0x02 R1, 0x04 L2, 0x08 R2, 0x10 Create/Share, 0x20 Options, 0x40 L3, 0x80 R3
 //   byte 2: 0x01 PS
 // DualSense USB report 0x01 (64 bytes) has triggers and a counter before the buttons; Bluetooth report 0x31 adds one
-// byte in front; the short Bluetooth report 0x01 is laid out like a DualShock 4. DualShock 4 Bluetooth report 0x11 adds two.
+// byte in front; the short Bluetooth report 0x01 is laid out like a DualShock 4 (10 bytes, but Windows can hand it over
+// padded to the pad's longest report, 78 bytes, so only exactly 64 bytes is the USB layout). DualShock 4 Bluetooth report 0x11 adds two.
 static volatile LONG g_padButtons;           // PadBit flags, 0 when no pad
 static volatile LONG g_padStick = (LONG)0x80808080;  // left x | left y << 8 | right x << 16 | right y << 24, 128 centre, y grows downward
 static volatile LONG g_padKind;              // 0 none, 1 DualShock 4, 2 DualSense
@@ -1412,7 +1413,7 @@ enum PadBit { PadUp = 1, PadDown = 2, PadLeft = 4, PadRight = 8, PadCross = 16, 
 static bool ParsePadReport(int kind, const unsigned char* r, DWORD n, LONG& buttons, LONG& stick) {
     int lx, b;
     if (n < 10) return false;
-    if (kind == 2 && r[0] == 0x01 && n >= 64) { lx = 1; b = 8; }        // DualSense, USB
+    if (kind == 2 && r[0] == 0x01 && n == 64) { lx = 1; b = 8; }        // DualSense, USB
     else if (kind == 2 && r[0] == 0x31 && n >= 13) { lx = 2; b = 9; }   // DualSense, Bluetooth full report
     else if (r[0] == 0x01) { lx = 1; b = 5; }                            // DualShock 4 USB, either pad's short Bluetooth report
     else if (kind == 1 && r[0] == 0x11 && n >= 12) { lx = 3; b = 7; }   // DualShock 4, Bluetooth full report
@@ -1436,6 +1437,37 @@ static bool ParsePadReport(int kind, const unsigned char* r, DWORD n, LONG& butt
     buttons = v;
     stick = (LONG)(r[lx] | (r[lx + 1] << 8) | (r[lx + 2] << 16) | ((unsigned)r[lx + 3] << 24));
     return true;
+}
+
+// One report from the pad (or from the lab's padfeed command): logs which format arrives and the first press, then
+// publishes the state.
+static int g_padFormat;
+static bool g_padPressed;
+static double PadSeconds() { return GetTickCount64() / 1000.0 - g_padStartSeconds; }
+static bool TakePadReport(int kind, const unsigned char* r, DWORD n) {
+    LONG b, s;
+    if (!ParsePadReport(kind, r, n, b, s)) return false;
+    int format = (r[0] << 16) | (int)n;
+    if (format != g_padFormat) {
+        g_padFormat = format;
+        const char* name = kind == 1 ? (r[0] == 0x11 ? "Bluetooth, full" : "USB or Bluetooth, short")
+                         : r[0] == 0x31 ? "Bluetooth, full" : n == 64 ? "USB" : "Bluetooth, simple";
+        Log("PAD report format: %s (ID %02x, %lu bytes) (%.1f s after the mod started)", name, r[0], n, PadSeconds());
+    }
+    if (!g_padPressed && (b & ~PadConnected)) {
+        g_padPressed = true;
+        Log("PAD first press, flags %05lx (%.1f s after the mod started)", b & ~PadConnected, PadSeconds());
+    }
+    g_padStick = s;
+    g_padButtons = b;
+    return true;
+}
+static void PadGone() {
+    g_padKind = 0;
+    g_padButtons = 0;
+    g_padStick = (LONG)0x80808080;
+    g_padFormat = 0;
+    g_padPressed = false;
 }
 
 static int PadKindOf(USHORT vendor, USHORT product) {
@@ -1493,11 +1525,11 @@ static DWORD WINAPI PadThread(void*) {
     for (;;) {
         int kind = 0;
         HANDLE h = OpenPad(kind);
-        if (h == INVALID_HANDLE_VALUE) { Sleep(2000); continue; }
+        if (h == INVALID_HANDLE_VALUE) { Sleep(1000); continue; }
+        g_padButtons = PadConnected;
         g_padKind = kind;
         OVERLAPPED ov{};
         ov.hEvent = CreateEventA(nullptr, TRUE, FALSE, nullptr);
-        int silent = 0;
         for (;;) {
             ResetEvent(ov.hEvent);
             DWORD got = 0;
@@ -1505,19 +1537,14 @@ static DWORD WINAPI PadThread(void*) {
             if (WaitForSingleObject(ov.hEvent, 1000) != WAIT_OBJECT_0) {
                 CancelIo(h);
                 GetOverlappedResult(h, &ov, &got, TRUE);
-                if (++silent >= 5) { g_padButtons = PadConnected; }  // idle Bluetooth pads send only on change
-                continue;
+                continue;  // a Bluetooth pad's simple format is sent only on change: silence means nothing changed, a held button included
             }
             if (!GetOverlappedResult(h, &ov, &got, FALSE)) break;
-            silent = 0;
-            LONG b, s;
-            if (ParsePadReport(kind, rep, got, b, s)) { g_padStick = s; g_padButtons = b; }
+            TakePadReport(kind, rep, got);
         }
         CloseHandle(ov.hEvent);
         CloseHandle(h);
-        g_padKind = 0;
-        g_padButtons = 0;
-        g_padStick = (LONG)0x80808080;
+        PadGone();
         Log("PAD %s disconnected (%.1f s after the mod started)", kind == 2 ? "DualSense" : "DualShock 4", GetTickCount64() / 1000.0 - g_padStartSeconds);
         Sleep(500);
     }
@@ -1536,13 +1563,21 @@ API int OriPad_Stick() { return (int)g_padStick; }
 // Lab test: parse a made-up report, returns the button flags or -1.
 API int OriPad_ParseTest(int kind, const unsigned char* report, int length) {
     LONG b, s;
-    return ParsePadReport(kind, report, (DWORD)length, b, s) ? (int)(b | ((s & 0xff) == 0 ? 0 : 0)) : -1;
+    return ParsePadReport(kind, report, (DWORD)length, b, s) ? (int)b : -1;
+}
+// Lab test: a made-up report drives the menu and the game through the same path as a real pad. Kind 0 unplugs it.
+API int OriPad_Feed(int kind, const unsigned char* report, int length) {
+    if (!kind) { PadGone(); return 0; }
+    if (!TakePadReport(kind, report, (DWORD)length)) return -1;
+    g_padKind = kind;
+    return 0;
 }
 
 API void OriXR_SetSurround(int mode) {
     if (mode == 3 && g_surround != 3) g_ambPrimed = g_ambPrimed2 = false;  // do not start from an old scene's colours
     g_surround = mode;
 }
+API void OriXR_TestAmbientFail() { g_ambState = -1; }  // lab only: what a PC that cannot run Ambient would see
 // 1: Ambient is being drawn, so the eye images may cover more than the stage. 0: not (yet). -1: it cannot run here.
 API int OriXR_AmbientState() {
     if (g_ambState < 0 || g_projState < 0) return -1;

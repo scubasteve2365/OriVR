@@ -5,7 +5,8 @@ Native stereo, played with a gamepad, as a diorama floating in front of you.
 You need
 - The game on Steam.
 - A PC VR headset with a 32-bit OpenXR runtime. Tested: SteamVR 2.17 or newer, set as your OpenXR runtime in SteamVR settings, and Virtual Desktop's VDXR. The installer warns you if this looks missing.
-- A gamepad.
+- A gamepad. The mod is tested with Xbox pads.
+- PS5 DualSense: support added, but not tested with a real controller. If the mod menu doesn't open, press Insert on the keyboard, and please open an issue with your mod log and whether you use USB or Bluetooth.
 
 Install
 1. Unzip this folder anywhere.
@@ -17,7 +18,7 @@ Play
 3. Load a save. A stage floats in front of you.
 
 Settings
-Click both sticks at once to open the menu (Xbox pad, or a PlayStation DualSense or DualShock 4), or press Insert on the keyboard. The game pauses while it is open and gets no input. LB and RB (L1 and R1, or Page Up and Page Down) switch between the Stage, Picture and Menu tabs. Keyboard: arrow keys choose and change, Enter selects, Insert, Esc or Backspace closes.
+Click both sticks at once to open the menu (Xbox pad, or a PlayStation DualSense or DualShock 4), or press Insert on the keyboard. The game pauses while it is open and gets no input. LB and RB (L1 and R1, or Page Up and Page Down) switch between the Stage, Picture, Menu and Experimental tabs. Keyboard: arrow keys choose and change, Enter selects, Insert, Esc or Backspace closes.
 Up and down choose a setting. Left and right change it. A selects. B closes.
 - Stage distance and Stage size: where the stage sits and how big it is.
 - Depth: how strong the 3D is. Higher makes the world feel smaller and deeper. If your eyes strain on far backgrounds, lower it.
@@ -29,8 +30,13 @@ Up and down choose a setting. Left and right change it. A selects. B closes.
 - Frame catch-up: On keeps the game at normal speed when your PC misses headset frames. Off lets it slow down instead, as the original game does.
 - SteamVR: in Settings, Video, Per-application video settings, set Ori's Throttling Behavior to Fixed at your refresh rate and Motion Smoothing off.
 - Refresh rate: use 72, 80 or 90 Hz. Ori gains nothing above 90 Hz, and over a wireless stream a higher rate mostly adds late frames and hitches.
-- PlayStation pads: not fully verified yet. Best with Steam Input ON for Ori (Steam, right-click Ori, Properties, Controller, Enable Steam Input), so Steam presents the pad as an Xbox controller.
+- PlayStation pads: the mod reads the pad itself, over USB or Bluetooth, and passes it to the game as an Xbox pad (Cross is A, Circle B, Square X, Triangle Y, Options Start). If the buttons feel wrong in the game, turn Steam Input on for Ori (Steam, right-click Ori, Properties, Controller, Enable Steam Input) and Steam maps the pad instead. The game's button prompts always show Xbox buttons.
 - Recenter: puts the stage in front of you again.
+
+Experimental tab
+Made by a third party (bushnelb) and not tested by scubasteve2365. Both start off.
+- Ambient room light: lights the dark room around the stage with the game's colours. It contains flashing light that fills your view. The mod limits how fast and how bright it gets, but leave it off if you are sensitive to flashing light. It uses Steady and replaces Surround while on.
+- Sparks past the edge: needs Ambient. Sparks and bright effects carry on a little past the stage edge. Costs speed.
 
 Uninstall
 Double click "Install OriVR.bat" and type 2. No game files are changed by this mod.
@@ -56,5 +62,5 @@ Notes
 - The mod stops the game's telemetry.
 - Settings are saved in BepInEx\config\com.scubasteve2365.orivr.cfg in the game folder.
 
-Version 1.4.1 (the mod files are the same as 1.4, so the menu still says 1.4). Credits and licences are in THIRD-PARTY-NOTICES.txt. OriVR is MIT licensed, by scubasteve2365.
+Version 1.5. Credits and licences are in THIRD-PARTY-NOTICES.txt. OriVR is MIT licensed, by scubasteve2365.
 This is a fan mod, not made or approved by Moon Studios or Xbox Game Studios.

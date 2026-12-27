@@ -119,7 +119,7 @@ namespace OriVR
             rig.EyeWidth = eyeWidth.Value;
             rig.EyeHeight = eyeWidth.Value * 9 / 16;
             new Harmony("com.scubasteve2365.orivr").PatchAll(typeof(Plugin).Assembly);
-            Log.LogInfo("OriVR " + Version + " (build 22) loaded. Unity " + Application.unityVersion + ", pointer size " + IntPtr.Size);
+            Log.LogInfo("OriVR " + Version + " (build 23) loaded. Unity " + Application.unityVersion + ", pointer size " + IntPtr.Size);
         }
 
         void FixedUpdate() { ticks++; Ticks = ticks; }
@@ -151,6 +151,7 @@ namespace OriVR
                 new { Name = "DualSense USB 0x01", Kind = 2, Report = Report(64, 0x01, 1, 8) },
                 new { Name = "DualSense Bluetooth 0x31", Kind = 2, Report = Report(78, 0x31, 2, 9) },
                 new { Name = "DualSense Bluetooth short 0x01", Kind = 2, Report = Report(10, 0x01, 1, 5) },
+                new { Name = "DualSense Bluetooth short 0x01 padded to 78", Kind = 2, Report = Report(78, 0x01, 1, 5) },
                 new { Name = "DualShock 4 USB 0x01", Kind = 1, Report = Report(64, 0x01, 1, 5) },
                 new { Name = "DualShock 4 Bluetooth 0x11", Kind = 1, Report = Report(78, 0x11, 3, 7) },
             };
@@ -172,7 +173,7 @@ namespace OriVR
             return r;
         }
 
-        // The mod menu (mockup A, Steve 2026-11-11): Stage, Picture, Menu, and Experimental for third-party features (2026-12-22).
+        // The mod menu (mockup A): Stage, Picture, Menu, and Experimental for third-party features (2026-12-22).
         void BuildMenu()
         {
             var stage = new MenuTab { Name = "STAGE" };
@@ -451,6 +452,8 @@ namespace OriVR
                 else if (line.StartsWith("xrjson ")) rig.TestRuntime(line == "xrjson none" ? "" : line.Substring(7), false);
                 else if (line.StartsWith("xrnofallback ")) rig.TestRuntime(line == "xrnofallback none" ? "" : line.Substring(13), true);
                 else if (line == "padtest") PadTest();
+                else if (line.StartsWith("padfeed ")) StartCoroutine(new PadFeed(rig, menu).Run(line.Substring(8)));
+                else if (line == "ambientfail") rig.TestAmbientFail();
                 else if (line == "picturetest")
                 {
                     foreach (var name in new[] { "SteamVR/OpenXR", "VirtualDesktopXR", "Virtual Desktop", "virtual-desktop", "VisionALVR (VDXR)", "Oculus", "Windows Mixed Reality Runtime", "Pimax", "", null })

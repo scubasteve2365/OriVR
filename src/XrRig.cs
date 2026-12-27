@@ -69,6 +69,8 @@ namespace OriVR
         FailedLayersFn OriXR_FailedLayers;
         SetLayerModeFn OriXR_SetSurround;
         ActiveLayerFn OriXR_CanSeeThrough, OriXR_AmbientState;
+        VoidFn OriXR_TestAmbientFail;
+        internal void TestAmbientFail() { OriXR_TestAmbientFail(); }
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate void SetAmbientFn(float strength, float spread, float fill, float behind, float smoothing);
         SetAmbientFn OriXR_SetAmbient;
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate void SetOverscanFn(float factor, float fade, float effects, float reach, float threshold);
@@ -78,7 +80,7 @@ namespace OriVR
         TestRuntimeFn OriXR_TestRuntime;
         VoidFn OriPad_Start;
         ActiveLayerFn OriPad_Buttons, OriPad_Kind, OriPad_Stick;
-        ParseTestFn OriPad_ParseTest;
+        ParseTestFn OriPad_ParseTest, OriPad_Feed;
 
         static T Fn<T>(IntPtr module, string name) where T : class
         {
@@ -99,7 +101,7 @@ namespace OriVR
         // holds when frames arrive below the headset rate or unevenly (Virtual Desktop at 90 Hz: 75 to 89 a second, the
         // game at 0.78 to 0.97 of normal speed, 2026-11-10). Off: at most one tick per frame, the game slows instead.
         internal bool CatchUp = true;
-        // 6 headset frames: covers Virtual Desktop's stalls on Steve's Quest 3 (frames 25 ms or more late at 120 Hz, build 17).
+        // 6 headset frames: covers Virtual Desktop's stalls on a Quest 3 (frames 25 ms or more late at 120 Hz, build 17).
         const int CatchUpTicks = 6;
         float StepLimit(float period) { return CatchUp ? period * CatchUpTicks : period; }
         // How the stage reaches the headset. Steady draws it into each eye's full view (one projection layer). Floating
@@ -133,7 +135,7 @@ namespace OriVR
         internal string RuntimeName = "", HeadsetName = "";
         float firstValidView = -1f;
 
-        // Steve's rule for every mod: projection for Virtual Desktop, quad for every other runtime. Reference mods record
+        // The rule: projection for Virtual Desktop, quad for every other runtime. Reference mods record
         // VDXR's runtime name as "VirtualDesktopXR"; the match is loose because runtimes change exact names between versions.
         internal static bool AutoPicksSteady(string runtime)
         {
@@ -215,6 +217,7 @@ namespace OriVR
             OriXR_SetSurround = Fn<SetLayerModeFn>(module, "OriXR_SetSurround");
             OriXR_CanSeeThrough = Fn<ActiveLayerFn>(module, "OriXR_CanSeeThrough");
             OriXR_AmbientState = Fn<ActiveLayerFn>(module, "OriXR_AmbientState");
+            OriXR_TestAmbientFail = Fn<VoidFn>(module, "OriXR_TestAmbientFail");
             OriXR_SetAmbient = Fn<SetAmbientFn>(module, "OriXR_SetAmbient");
             OriXR_SetOverscan = Fn<SetOverscanFn>(module, "OriXR_SetOverscan");
             OriXR_SetReact = Fn<SetReactFn>(module, "OriXR_SetReact");
@@ -224,6 +227,7 @@ namespace OriVR
             OriPad_Kind = Fn<ActiveLayerFn>(module, "OriPad_Kind");
             OriPad_Stick = Fn<ActiveLayerFn>(module, "OriPad_Stick");
             OriPad_ParseTest = Fn<ParseTestFn>(module, "OriPad_ParseTest");
+            OriPad_Feed = Fn<ParseTestFn>(module, "OriPad_Feed");
             OriPad_Start();
             renderEvent = OriXR_GetRenderEvent();
             nativeLoaded = true;
@@ -264,7 +268,7 @@ namespace OriVR
             Application.targetFrameRate = -1;
             QualitySettings.vSyncCount = 0;  // xrWaitFrame paces the game now
             // The game's own frame sync (SyncFramesTest) nudges timeScale to 1.5 or 0.5 with thresholds made for a 60 Hz
-            // tick. With VR's shorter ticks it made the game run 1.2 to 1.4 times too fast on RigB. The headset paces the
+            // tick. With VR's shorter ticks it made the game run 1.2 to 1.4 times too fast. The headset paces the
             // game now, so it stays off while VR runs.
             savedForceFixed = SyncFramesTest.EnabledForceFixedUpdate;
             SyncFramesTest.EnabledForceFixedUpdate = false;
@@ -317,6 +321,7 @@ namespace OriVR
         internal int PadKind { get { return OriPad_Kind != null ? OriPad_Kind() : 0; } }
         internal int PadStick { get { return OriPad_Stick != null ? OriPad_Stick() : unchecked((int)0x80808080); } }
         internal int PadParseTest(int kind, byte[] report) { return OriPad_ParseTest(kind, report, report.Length); }
+        internal int PadFeed(int kind, byte[] report) { return OriPad_Feed(kind, report, report.Length); }
 
         internal void TestRuntime(string manifest, bool noFallback) { OriXR_TestRuntime(manifest, noFallback ? 1 : 0); }
 

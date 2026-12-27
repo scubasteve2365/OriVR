@@ -12,7 +12,8 @@ True stereo VR for Ori and the Blind Forest: Definitive Edition. Both eyes are d
 - A PC VR headset with a 32-bit OpenXR runtime, because this game is 32-bit. Two have been tested:
   - SteamVR 2.17 or newer, set as your OpenXR runtime (SteamVR settings, OpenXR)
   - Virtual Desktop's VDXR, for headsets like the Meta Quest 3
-- A gamepad
+- A gamepad. The mod is tested with Xbox pads.
+  - **PS5 DualSense: support added, but not tested with a real controller.** If the mod menu doesn't open, press Insert on the keyboard, and please open an issue with your mod log and whether you use USB or Bluetooth.
 
 ## Install
 
@@ -30,7 +31,7 @@ If the game stays flat for another reason, click both sticks to open the menu. I
 
 Click both sticks at once to open the menu in the headset, on an Xbox pad or a PlayStation DualSense or DualShock 4, or press Insert on the keyboard. The game pauses and gets no input while it is open. LB and RB (L1 and R1, or Page Up and Page Down) switch tabs, up and down choose a setting, left and right change it, A (Cross) selects and B (Circle) closes. On the keyboard: arrow keys choose and change, Enter selects, Insert, Esc or Backspace closes. The key can be changed in the config file (`[Menu] OpenKey`). Every row shows a short explanation at the bottom of the menu.
 
-PlayStation pads (DualSense, DualSense Edge, DualShock 4): support added but untested. If your DualSense has any issues, turn **Steam Input on** for Ori (right-click Ori in Steam, Properties, Controller, Enable Steam Input) so Steam maps it as an Xbox controller. With Steam Input off, the mod reads the pad itself and passes it to the game as an Xbox pad (Cross is A, Circle B, Square X, Triangle Y, Options Start), over USB or Bluetooth; that path has had little testing. The game's own button prompts always show Xbox buttons.
+PlayStation pads (DualSense, DualSense Edge, DualShock 4): the game has no support for them, so the mod reads the pad itself, over USB or Bluetooth, and passes it to the game as an Xbox pad (Cross is A, Circle B, Square X, Triangle Y, Options Start, Create Back). It needs no other tool. If the buttons feel wrong in the game, turn **Steam Input on** for Ori (right-click Ori in Steam, Properties, Controller, Enable Steam Input) and Steam maps the pad instead. The game's own button prompts always show Xbox buttons.
 
 ### Stage
 
@@ -69,6 +70,8 @@ If far backgrounds strain your eyes, lower Depth or raise Pop-out.
 | Close | Closes the menu |
 
 ### Experimental
+
+![Experimental tab](docs/menu-experimental.jpg)
 
 Features made by other people that scubasteve2365 has **not tested**. All are off unless you turn them on.
 
